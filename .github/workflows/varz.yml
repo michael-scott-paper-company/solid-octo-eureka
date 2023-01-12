@@ -5,5 +5,5 @@ jobs:
   exposure:
     runs-on: ubuntu-latest
     steps:
-      run: |
-        echo "${{ vars.secret_var }}"
+      - run: |
+          echo "${{ vars.secret_var }}"
