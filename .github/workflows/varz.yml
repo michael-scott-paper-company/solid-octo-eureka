@@ -1,0 +1,9 @@
+on:
+  workflow_dispatch:
+  
+jobs:
+  exposure:
+    runs-on: ubuntu-latest
+    steps:
+      run: |
+        echo "${{ vars.secret_var }}"
