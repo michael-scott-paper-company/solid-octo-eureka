@@ -3,5 +3,4 @@ on:
 
 jobs:
   call-workflow-2-in-local-repo:
-    timeout-minutes: 30
     uses: ./.github/workflows/reusable.yml
