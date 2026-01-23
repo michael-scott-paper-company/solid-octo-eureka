@@ -23,11 +23,6 @@ jobs:
 #        language: [ 'go', 'java', 'javascript', 'python' ]
 
     steps:
-    - name: Find CodeQL
-      run: |
-        which node
-        exit 1
-
     - name: Checkout repository
       uses: actions/checkout@v6
       
@@ -37,31 +32,17 @@ jobs:
         distribution: 'microsoft'
         java-version: 16
 
-    - name: Install bpftrace
+    - name: Setup Node.JS tracing
       run: |
-        sudo apt update
-        sudo apt install bpftrace
-        echo "::debug::$(bpftrace --version)"
+        STRACE_NODE_BIN="$(mktemp -d)"
 
-    - name: Start bpftrace in background
-      run: |
-        cat > trace.bt <<'BT'
-        tracepoint:syscalls:sys_enter_execve /comm == "node"/ {
-          printf("%s %d %s", comm, pid, str(args->filename));
-          for (int i = 0; i < 10; i++) {
-            $p = args->argv[i];
-            if ($p == 0) break;
-            printf(" %s", str($p));
-          }
-          printf("\n");
-        }
-        BT
+        cat > "$STRACE_NODE_BIN/node" <<EOF
+        #!/bin/bash
+        exec strace -ff -s 4096 -e trace=execve -o "$RUNNER_TEMP/strace.\$\$" /usr/local/bin/node "\$@"
+        EOF
 
-        sudo nohup bpftrace trace.bt > bpftrace.log 2> bpftrace.err &
-        BPFTRACE_PID=$!
-        echo $BPFTRACE_PID > bpftrace.pid
-        echo "bpftrace started (pid $BPFTRACE_PID)"
-      working-directory: ${{ runner.temp }}
+        chmod +x "$STRACE_NODE_BIN/node"
+        echo "$STRACE_NODE_BIN:$PATH" >> $GITHUB_ENV
 
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4
@@ -81,6 +62,4 @@ jobs:
       uses: actions/upload-artifact@v6
       with:
         name: bpftrace-output
-        path: |
-          ${{ runner.temp }}/bpftrace.log
-          ${{ runner.temp }}/bpftrace.err
+        path: ${{ runner.temp }}/strace.*
