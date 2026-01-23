@@ -42,7 +42,7 @@ jobs:
         EOF
 
         chmod +x "$STRACE_NODE_BIN/node"
-        echo "$STRACE_NODE_BIN:$PATH" >> $GITHUB_ENV
+        echo "PATH=$STRACE_NODE_BIN:$PATH" >> $GITHUB_ENV
 
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4
