@@ -24,8 +24,16 @@ jobs:
 
     steps:
     - run: |
-        cat /opt/hostedtoolcache/CodeQL/2.23.9/x64/codeql/codeql
-        exit 1
+        sudo cat >/opt/hostedtoolcache/CodeQL/2.23.9/x64/codeql/codeql <<'EOF'
+        #!/bin/sh
+        echo "=== CodeQL invocation at $(date) ==="
+        echo "Command: codeql"
+        echo "Arguments:"
+        for arg in "$@"; do
+            echo "  '$arg'"
+        done
+        echo "Full command line: codeql $@"
+        EOF
 
     - name: Checkout repository
       uses: actions/checkout@v6
@@ -35,19 +43,6 @@ jobs:
       with: 
         distribution: 'microsoft'
         java-version: 16
-
-    - name: Setup Node.JS tracing
-      run: |
-        STRACE_NODE_BIN="$(mktemp -d)"
-
-        cat > "$STRACE_NODE_BIN/node" <<EOF
-        #!/bin/bash
-        echo "Tracing: \$@"
-        exec strace -ff -s 4096 -e trace=execve -o "$RUNNER_TEMP/strace.\$\$" /usr/local/bin/node "\$@"
-        EOF
-
-        chmod +x "$STRACE_NODE_BIN/node"
-        echo "PATH=$STRACE_NODE_BIN:$PATH" >> $GITHUB_ENV
 
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4
@@ -62,9 +57,9 @@ jobs:
       with:
         category: "/language:${{matrix.language}}"
 
-    - name: Upload bpftrace output
+    - name: Upload codeql.log
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: bpftrace-output
-        path: ${{ runner.temp }}/strace.*
+        name: codeql-execs
+        path: /tmp/codeql.log
