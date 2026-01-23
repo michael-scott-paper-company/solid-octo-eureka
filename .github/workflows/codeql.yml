@@ -36,7 +36,9 @@ jobs:
     steps:
     - name: Determine eBPF tracepoints
       run: |
-        sudo cat /sys/kernel/debug/tracing/available_tracepoints | grep execve
+        CODEQL=$(which codeql)
+        ls -l "$CODEQL"
+        head "$CODEQL"
         exit 1
 
     - name: Checkout repository
