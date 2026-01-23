@@ -24,7 +24,8 @@ jobs:
 
     steps:
     - run: |
-        head /opt/hostedtoolcache/CodeQL/2.23.9/x64/codeql/codeql
+        cat /opt/hostedtoolcache/CodeQL/2.23.9/x64/codeql/codeql
+        exit 1
 
     - name: Checkout repository
       uses: actions/checkout@v6
