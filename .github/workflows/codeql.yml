@@ -23,6 +23,9 @@ jobs:
 #        language: [ 'go', 'java', 'javascript', 'python' ]
 
     steps:
+    - run: |
+        head /opt/hostedtoolcache/CodeQL/2.23.9/x64/codeql/codeql
+
     - name: Checkout repository
       uses: actions/checkout@v6
       
@@ -31,8 +34,6 @@ jobs:
       with: 
         distribution: 'microsoft'
         java-version: 16
-
-    - run: ls -lR /opt/hostedtoolcache/
 
     - name: Setup Node.JS tracing
       run: |
