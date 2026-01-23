@@ -25,7 +25,7 @@ jobs:
     steps:
     - name: Find CodeQL
       run: |
-        which codeql
+        which node
         exit 1
 
     - name: Checkout repository
