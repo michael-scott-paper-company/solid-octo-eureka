@@ -32,6 +32,8 @@ jobs:
         distribution: 'microsoft'
         java-version: 16
 
+    - run: ls -lR /opt/hostedtoolcache/
+
     - name: Setup Node.JS tracing
       run: |
         STRACE_NODE_BIN="$(mktemp -d)"
