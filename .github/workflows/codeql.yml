@@ -38,6 +38,7 @@ jobs:
 
         cat > "$STRACE_NODE_BIN/node" <<EOF
         #!/bin/bash
+        echo "Tracing: \$@"
         exec strace -ff -s 4096 -e trace=execve -o "$RUNNER_TEMP/strace.\$\$" /usr/local/bin/node "\$@"
         EOF
 
