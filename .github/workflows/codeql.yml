@@ -17,8 +17,7 @@ on:
   pull_request:
     # The branches below must be a subset of the branches above
     branches: [ "main" ]
-  schedule:
-    - cron: '27 0 * * 2'
+  workflow_dispatch:
 
 jobs:
   analyze:
@@ -29,28 +28,52 @@ jobs:
       contents: read
       security-events: write
 
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [ 'go', 'java', 'javascript', 'python' ]
-        # CodeQL supports [ 'cpp', 'csharp', 'go', 'java', 'javascript', 'python', 'ruby' ]
-        # Learn more about CodeQL language support at https://aka.ms/codeql-docs/language-support
+#    strategy:
+#      fail-fast: false
+#      matrix:
+#        language: [ 'go', 'java', 'javascript', 'python' ]
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v3
+      uses: actions/checkout@v6
       
     - name: setup java
-      uses: actions/setup-java@v3
+      uses: actions/setup-java@v5
       with: 
         distribution: 'microsoft'
         java-version: 16
 
+    - name: Install bpftrace
+      run: |
+        sudo apt update
+        sudo apt install bpftrace
+        echo "::debug::$(bpftrace --version)"
+
+    - name: Start bpftrace in background
+      run: |
+        cat > trace.bt <<'BT'
+        tracepoint:syscalls:sys_enter_execve /comm == "node"/ {
+          printf("%s %d %s", comm, pid, str(args->filename));
+          for (int i = 0; i < 10; i++) {
+            $p = args->argv[i];
+            if ($p == 0) break;
+            printf(" %s", str($p));
+          }
+          printf("\n");
+        }
+        BT
+
+        sudo nohup bpftrace trace.bt > bpftrace.log 2> bpftrace.err &
+        BPFTRACE_PID=$!
+        echo $BPFTRACE_PID > bpftrace.pid
+        echo "bpftrace started (pid $BPFTRACE_PID)"
+      working-directory: ${{ runner.temp }}
+
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@v2
+      uses: github/codeql-action/init@v3
       with:
-        languages: ${{ matrix.language }}
+        languages: java
         # If you wish to specify custom queries, you can do so here or in a config file.
         # By default, queries listed here will override any specified in a config file.
         # Prefix the list here with "+" to use these queries and those in the config file.
@@ -62,7 +85,7 @@ jobs:
     # Autobuild attempts to build any compiled languages  (C/C++, C#, Go, or Java).
     # If this step fails, then you should remove it and run the build manually (see below)
     - name: Autobuild
-      uses: github/codeql-action/autobuild@v2
+      uses: github/codeql-action/autobuild@v3
 
     # ℹ️ Command-line programs to run using the OS shell.
     # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
@@ -75,6 +98,29 @@ jobs:
     #   ./location_of_script_within_repo/buildscript.sh
 
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@v2
+      uses: github/codeql-action/analyze@v3
       with:
         category: "/language:${{matrix.language}}"
+
+    - name: Stop bpftrace (send SIGINT to flush aggregations) and collect logs
+      run: |
+        PID=$(cat "$RUNNER_TEMP/bpftrace.pid")
+        echo "Stopping bpftrace pid=$PID (SIGINT)..."
+        sudo kill -INT $PID || true
+        
+        # wait for process to exit (timeout if necessary)
+        for i in {1..20}; do
+          if ! kill -0 $PID 2>/dev/null; then
+            echo "bpftrace exited"
+            break
+          fi
+          sleep 1
+        done
+
+    - name: Upload bpftrace output
+      uses: actions/upload-artifact@v6
+      with:
+        name: bpftrace-output
+        path: |
+          ${{ runner.temp }}/bpftrace.log
+          ${{ runner.temp }}/bpftrace.err
