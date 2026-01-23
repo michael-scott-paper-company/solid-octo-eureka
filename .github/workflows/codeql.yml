@@ -34,6 +34,11 @@ jobs:
 #        language: [ 'go', 'java', 'javascript', 'python' ]
 
     steps:
+    - name: Determine eBPF tracepoints
+      run: |
+        sudo cat /sys/kernel/debug/tracing/available_tracepoints | grep execve
+        exit 1
+
     - name: Checkout repository
       uses: actions/checkout@v6
       
